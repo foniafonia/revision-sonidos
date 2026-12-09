@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revisión de sonidos de las palabras</title>
+
+<meta name="robots" content="noindex,nofollow">
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,Arial,sans-serif;margin:0;padding:14px;max-width:760px;margin:auto;color:#1a1a1a;font-size:18px}
+h1{font-size:24px;margin:4px 0} h2{font-size:21px;margin:26px 0 6px}
+.nota{color:#555;font-size:16px}
+.card{border:3px solid #ccc;border-radius:16px;padding:12px;margin:12px 0;display:flex;gap:14px;align-items:flex-start}
+.card.ok{border-color:#1e8449;background:#eefaf0}.card.mal{border-color:#c0392b;background:#fdeeee}
+.dib{flex:0 0 80px;width:80px;height:80px;background-size:640px 640px;background-repeat:no-repeat}
+.cuerpo{flex:1;min-width:0}
+.pal{font-size:26px;font-weight:700}
+.dato{margin:2px 0;font-size:17px}
+button{font:inherit;cursor:pointer;border:3px solid #bbb;background:#f4f4f4;border-radius:12px;padding:10px 18px;margin:6px 8px 0 0}
+button.b{border-color:#1e8449;background:#d9f2de;font-weight:700}
+button.m{border-color:#c0392b;background:#fbdcdc;font-weight:700}
+button.sel{outline:4px solid #2c5aa0}
+input[type=text],textarea{font:inherit;width:100%;padding:8px;border:2px solid #bbb;border-radius:8px;margin-top:6px}
+.barra{position:sticky;top:0;background:#fff;padding:6px 0;border-bottom:2px solid #ddd;font-weight:700;z-index:2}
+.sonidos{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.col{text-align:center;border:2px solid #ddd;border-radius:10px;padding:2px 8px;min-width:46px;background:#fff}
+.letra{display:block;font-weight:700;color:#1f4fa8;font-size:20px}
+.afi{display:block;color:#c2570a;font-size:20px;font-family:Georgia,'Times New Roman',serif}
+span.letra,span.afi{display:inline;font-size:inherit}
+.ejemplo{background:#eef4ff;border-radius:12px;padding:10px 14px;margin:10px 0}
+#texto{height:260px;font-size:15px;font-family:Menlo,monospace}
+</style>
+</head>
+<body>
+<h1>Revisión de sonidos de las palabras</h1>
+<p class="nota">Son 10 minutos. No hace falta saber de programas: solo mirar y decir <b>Bien</b> o <b>Mal</b>. Al final pulsas <b>Enviar</b> y tus respuestas le llegan a José.</p>
+<div class="ejemplo"><b>¿Quién eres?</b> Para saber quién ha revisado qué. Tu nombre solo lo ve José; no se publica ni se enseña.
+<input type="text" id="nombre" placeholder="Nombre" autocomplete="given-name">
+<input type="text" id="apellidos" placeholder="Apellidos" autocomplete="family-name">
+<input type="text" id="profesion" placeholder="Profesión (opcional: logopeda, maestra, familia…)"></div>
+<div class="ejemplo"><b>Cómo se mira cada tarjeta:</b> la palabra se «escribe como suena» (la <b>h</b> no suena, la <b>v</b> suena <b>b</b>, <b>qu</b> suena <b>k</b>, <b>ll</b> suena como <b>y</b>). Mira que los <b>sonidos</b>, las <b>sílabas</b> y el <b>lugar</b> de cada consonante sean los que tú dirías. Cada sonido sale en una cajita: arriba, en <b style='color:#1f4fa8'>azul</b>, como lo escribiríamos con letras; abajo, en <b style='color:#c2570a'>naranja</b>, su símbolo del <b>Alfabeto Fonético Internacional</b> (AFI; los «raros»: ʝ, ɲ, θ, ɾ…). Si algo no cuadra, pulsa <b>Mal</b> y escribe cómo debería ser.<br><b>Lugar de la consonante:</b> «al empezar» = primera de la palabra · «en medio» = empieza una sílaba dentro de la palabra · «en grupo» = va pegada a otra consonante (pl, tr, br…) · «cierra sílaba» = termina una sílaba (como la s de <i>isla</i>) · «al final de palabra» = es la última letra que suena.</div>
+<p class="barra" id="barra">…</p>
+<h2>Parte 1. Sonidos y sílabas (<span id="n1">0</span> palabras)</h2>
+<div id="p1"></div>
+<h2>Parte 2. Las 24 palabras: ¿las dirías a un niño de 3 a 6 años?</h2>
+<p class="nota">Aquí no importan los sonidos: dime si la palabra y el dibujo son buenos para un niño. Si dices Mal, escribe cuál pondrías.</p>
+<div id="p2"></div>
+<h2>Parte 3. La pantalla de escalones</h2>
+<div id="p3"></div>
+<h2>Terminar</h2>
+<p class="nota">Pulsa <b>Enviar</b>. Puedes enviar aunque no hayas contestado todo. Si falla el envío, usa «Copiar» y mándaselo a José por mensaje.</p>
+<button class="b" id="enviar">Enviar mis respuestas</button> <button id="copiar">Copiar (por si falla)</button> <span id="aviso"></span>
+<textarea id="texto" readonly></textarea>
+<script>
+const AFI = {ch:"tʃ", rr:"r", r:"ɾ", j:"x", y:"ʝ", z:"θ", ñ:"ɲ", g:"ɡ"};
+const SONIDO = {ch:"ch", rr:"rr (fuerte)", r:"r (suave)", j:"j", y:"y", z:"z", ñ:"ñ", k:"k", g:"g"};
+const afi = s => AFI[s] || s;
+const letra = s => SONIDO[s] || s;
+let D = {muestra: [], v24: []};
+const R1 = {}, R2 = {}, R3 = {};
+const $ = id => document.getElementById(id);
+const el = (t, c, x) => { const e = document.createElement(t); if(c) e.className = c; if(x !== undefined) e.textContent = x; return e; };
+function dibujo(p){ const d = el("div", "dib"); d.style.backgroundImage = "url(" + p.img.h + ")"; d.style.backgroundPosition = (-p.img.c * 80) + "px " + (-p.img.f * 80) + "px"; return d; }
+function botones(res, clave, tarjeta, pedir){
+  const caja = el("div"); const b = el("button", "b", "✔ Bien"), m = el("button", "m", "✘ Mal"); const t = el("input"); t.type = "text"; t.placeholder = pedir; t.style.display = "none";
+  const poner = v => { res[clave] = Object.assign(res[clave] || {}, {v}); tarjeta.className = "card " + (v === "bien" ? "ok" : "mal"); b.className = "b" + (v === "bien" ? " sel" : ""); m.className = "m" + (v === "mal" ? " sel" : ""); t.style.display = v === "mal" ? "block" : "none"; resumen(); };
+  b.onclick = () => poner("bien"); m.onclick = () => poner("mal"); t.oninput = () => { res[clave].c = t.value; };
+  caja.append(b, m, t); return caja;
+}
+function tarjeta1(p){
+  const c = el("div", "card"), cu = el("div", "cuerpo");
+  cu.appendChild(el("div", "pal", p.w));
+  cu.appendChild(el("div", "dato", "Sílabas: " + p.s));
+  const fila = el("div", "sonidos");
+  p.f.forEach(s => { const k = el("div", "col"); k.appendChild(el("span", "letra", letra(s))); k.appendChild(el("span", "afi", "/" + afi(s) + "/")); fila.appendChild(k); });
+  cu.appendChild(fila);
+  const dnd = el("div", "dato");
+  if(!p.u.length) dnd.textContent = "No lleva consonantes";
+  p.u.forEach((u, i) => { if(i) dnd.appendChild(document.createTextNode(";  ")); dnd.appendChild(el("span", "letra", letra(u[0]))); dnd.appendChild(document.createTextNode(" ")); dnd.appendChild(el("span", "afi", "/" + afi(u[0]) + "/")); dnd.appendChild(document.createTextNode(" → " + u[2])); });
+  cu.appendChild(dnd);
+  cu.appendChild(botones(R1, p.w, c, "¿Cómo debería ser? (sonidos, sílabas o lugar)"));
+  c.append(dibujo(p), cu); return c;
+}
+function tarjeta2(p){
+  const c = el("div", "card"), cu = el("div", "cuerpo");
+  cu.appendChild(el("div", "pal", p.w));
+  cu.appendChild(botones(R2, p.w, c, "¿Qué palabra pondrías en su lugar?"));
+  c.append(dibujo(p), cu); return c;
+}
+const PREG = ["¿Se entiende a la primera cómo usarla?", "¿Las palabras de cada escalón te parecen bien ordenadas?", "¿Te serviría en tu trabajo?"];
+function pintar3(){
+  PREG.forEach((q, i) => {
+    const c = el("div", "card"), cu = el("div", "cuerpo"); cu.appendChild(el("div", "dato", q));
+    const si = el("button", "b", "Sí"), no = el("button", "m", "No"), t = el("input"); t.type = "text"; t.placeholder = "Si quieres, explica";
+    const poner = v => { R3[i] = Object.assign(R3[i] || {}, {v}); si.className = "b" + (v === "si" ? " sel" : ""); no.className = "m" + (v === "no" ? " sel" : ""); c.className = "card " + (v === "si" ? "ok" : "mal"); resumen(); };
+    si.onclick = () => poner("si"); no.onclick = () => poner("no"); t.oninput = () => { R3[i] = Object.assign(R3[i] || {}, {c: t.value}); resumen(); };
+    cu.append(si, no, t); c.appendChild(cu); $("p3").appendChild(c);
+  });
+  const c = el("div", "card"), cu = el("div", "cuerpo"); cu.appendChild(el("div", "dato", "¿Qué te falta o qué cambiarías?"));
+  const t = el("input"); t.type = "text"; t.oninput = () => { R3.libre = t.value; resumen(); }; cu.appendChild(t); c.appendChild(cu); $("p3").appendChild(c);
+}
+function texto(){
+  const L = ["REVISIÓN DE SONIDOS · respuestas", ""];
+  L.push("PARTE 1 · sonidos y sílabas");
+  for(const p of D.muestra){ const r = R1[p.w]; L.push(p.w + ": " + (r ? (r.v === "bien" ? "BIEN" : "MAL" + (r.c ? " — " + r.c : "")) : "sin contestar")); }
+  L.push("", "PARTE 2 · las 24 palabras");
+  for(const p of D.v24){ const r = R2[p.w]; L.push(p.w + ": " + (r ? (r.v === "bien" ? "BIEN" : "MAL" + (r.c ? " — " + r.c : "")) : "sin contestar")); }
+  L.push("", "PARTE 3 · pantalla");
+  PREG.forEach((q, i) => { const r = R3[i]; L.push(q + " " + (r && r.v ? (r.v === "si" ? "SÍ" : "NO") : "sin contestar") + (r && r.c ? " — " + r.c : "")); });
+  L.push("Falta o cambiaría: " + (R3.libre || "—"));
+  return L.join("\n");
+}
+function resumen(){
+  const hechas = D.muestra.filter(p => R1[p.w] && R1[p.w].v).length + D.v24.filter(p => R2[p.w] && R2[p.w].v).length, total = D.muestra.length + D.v24.length;
+  $("barra").textContent = "Contestadas: " + hechas + " de " + total;
+  if(D.muestra.length && hechas >= LAST + 8){ LAST = hechas; evento("avance"); }
+  $("texto").value = texto();
+}
+const BUZON = "https://fonia-buzon.vercel.app/api/registro";
+const SID = Math.random().toString(36).slice(2, 12), T0 = Date.now();
+const disp = () => { const w = Math.min(screen.width, screen.height); return /Mobi|iPhone|Android.*Mobile/.test(navigator.userAgent) ? "móvil" : (w < 900 ? "tableta" : "ordenador"); };
+const CANAL = (new URLSearchParams(location.search).get("c") || "").slice(0, 30);
+let LAST = 0, ENVIADO = false;
+async function mandar(material, cont, id){
+  const cuerpo = {caso: "0", id: id, material: material, contenido: JSON.stringify(cont), version: "1"};
+  const r = await fetch(BUZON, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
+  if(!r.ok) throw new Error("http " + r.status); return r.json();
+}
+function evento(ev){
+  const todas = D.muestra.map(p => R1[p.w]).concat(D.v24.map(p => R2[p.w]));
+  let ult = -1, n = 0; todas.forEach((r, i) => { if(r && r.v){ n++; ult = i; } });
+  mandar("revision-sonidos-evento", {sid: SID, ev: ev, n: n, ult: ult, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "").slice(0, 40)}, "revev-" + SID + "-" + ev + "-" + n).catch(() => {});
+}
+function paquete(){
+  const c = (r) => r.v === "bien" ? "b" : "m" + (r.c ? ":" + String(r.c).slice(0, 140) : "");
+  const a = {}, b = {}, e = {};
+  D.muestra.forEach(p => { const r = R1[p.w]; if(r && r.v) a[p.w] = c(r); });
+  D.v24.forEach(p => { const r = R2[p.w]; if(r && r.v) b[p.w] = c(r); });
+  PREG.forEach((q, i) => { const r = R3[i]; if(r && r.v) e[i] = (r.v === "si" ? "s" : "n") + (r.c ? ":" + String(r.c).slice(0, 140) : ""); });
+  return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: $("profesion").value.trim().slice(0, 60), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
+}
+$("enviar").onclick = async () => {
+  if(!$("nombre").value.trim() || !$("apellidos").value.trim()){ $("aviso").textContent = "Escribe tu nombre y apellidos arriba."; window.scrollTo(0, 0); return; }
+  let pk = paquete();
+  if(new Blob([JSON.stringify(pk)]).size > 12000){ for(const k of ["p1", "p2"]) for(const w in pk[k]) pk[k][w] = pk[k][w].slice(0, 40); }
+  $("enviar").disabled = true; $("aviso").textContent = "Enviando…";
+  try { await mandar("revision-sonidos", pk, "rev-" + SID + "-" + Date.now()); ENVIADO = true; evento("fin"); $("aviso").textContent = "¡Enviado! Gracias. Si quieres cambiar algo, corrígelo y vuelve a enviar."; }
+  catch(e) { $("aviso").textContent = "No se pudo enviar. Pulsa «Copiar» y mándaselo a José por mensaje."; }
+  $("enviar").disabled = false;
+};
+$("copiar").onclick = () => {
+  $("texto").select();
+  const ok = () => { $("aviso").textContent = "¡Copiado! Pégalo en un mensaje a José."; };
+  const no = () => { $("aviso").textContent = "No se pudo copiar solo: selecciona el texto de abajo y cópialo."; };
+  try { navigator.clipboard.writeText($("texto").value).then(ok, no); } catch(e) { no(); }
+};
+fetch("datos.json").then(r => r.json()).then(d => {
+  D = d; $("n1").textContent = D.muestra.length;
+  D.muestra.forEach(p => $("p1").appendChild(tarjeta1(p)));
+  D.v24.forEach(p => $("p2").appendChild(tarjeta2(p)));
+  pintar3(); resumen(); evento("inicio");
+}).catch(() => { $("barra").textContent = "No se han podido cargar las palabras."; });
+</script>
+</body>
+</html>
