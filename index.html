@@ -46,8 +46,6 @@ span.letra,span.afi{display:inline;font-size:inherit}
 <h2>Parte 2. Las 24 palabras: ¿las dirías a un niño de 3 a 6 años?</h2>
 <p class="nota">Aquí no importan los sonidos: dime si la palabra y el dibujo son buenos para un niño. Si dices Mal, escribe cuál pondrías.</p>
 <div id="p2"></div>
-<h2>Parte 3. La pantalla de escalones</h2>
-<div id="p3"></div>
 <h2>Terminar</h2>
 <p class="nota"><b>Observaciones</b> (lo que quieras decirme: dudas, palabras que faltan, cosas raras):</p>
 <textarea id="obs" style="height:110px;font-size:17px;font-family:inherit" placeholder="Escribe aquí si quieres…"></textarea>
@@ -90,27 +88,13 @@ function tarjeta2(p){
   cu.appendChild(botones(R2, p.w, c, "¿Qué palabra pondrías en su lugar?"));
   c.append(dibujo(p), cu); return c;
 }
-const PREG = ["¿Se entiende a la primera cómo usarla?", "¿Las palabras de cada escalón te parecen bien ordenadas?", "¿Te serviría en tu trabajo?"];
-function pintar3(){
-  PREG.forEach((q, i) => {
-    const c = el("div", "card"), cu = el("div", "cuerpo"); cu.appendChild(el("div", "dato", q));
-    const si = el("button", "b", "Sí"), no = el("button", "m", "No"), t = el("input"); t.type = "text"; t.placeholder = "Si quieres, explica";
-    const poner = v => { R3[i] = Object.assign(R3[i] || {}, {v}); si.className = "b" + (v === "si" ? " sel" : ""); no.className = "m" + (v === "no" ? " sel" : ""); c.className = "card " + (v === "si" ? "ok" : "mal"); resumen(); };
-    si.onclick = () => poner("si"); no.onclick = () => poner("no"); t.oninput = () => { R3[i] = Object.assign(R3[i] || {}, {c: t.value}); resumen(); };
-    cu.append(si, no, t); c.appendChild(cu); $("p3").appendChild(c);
-  });
-  const c = el("div", "card"), cu = el("div", "cuerpo"); cu.appendChild(el("div", "dato", "¿Qué te falta o qué cambiarías?"));
-  const t = el("input"); t.type = "text"; t.oninput = () => { R3.libre = t.value; resumen(); }; cu.appendChild(t); c.appendChild(cu); $("p3").appendChild(c);
-}
 function texto(){
   const L = ["REVISIÓN DE SONIDOS · respuestas", ""];
   L.push("PARTE 1 · sonidos y sílabas");
   for(const p of D.muestra){ const r = R1[p.w]; L.push(p.w + ": " + (r ? (r.v === "bien" ? "BIEN" : "MAL" + (r.c ? " — " + r.c : "")) : "sin contestar")); }
   L.push("", "PARTE 2 · las 24 palabras");
   for(const p of D.v24){ const r = R2[p.w]; L.push(p.w + ": " + (r ? (r.v === "bien" ? "BIEN" : "MAL" + (r.c ? " — " + r.c : "")) : "sin contestar")); }
-  L.push("", "PARTE 3 · pantalla");
-  PREG.forEach((q, i) => { const r = R3[i]; L.push(q + " " + (r && r.v ? (r.v === "si" ? "SÍ" : "NO") : "sin contestar") + (r && r.c ? " — " + r.c : "")); });
-  L.push("Falta o cambiaría: " + (R3.libre || "—"));
+  L.push("");
   L.push("Observaciones: " + ((($("obs") || {}).value) || "—"));
   return L.join("\n");
 }
@@ -140,7 +124,6 @@ function paquete(){
   const a = {}, b = {}, e = {};
   D.muestra.forEach(p => { const r = R1[p.w]; if(r && r.v) a[p.w] = c(r); });
   D.v24.forEach(p => { const r = R2[p.w]; if(r && r.v) b[p.w] = c(r); });
-  PREG.forEach((q, i) => { const r = R3[i]; if(r && r.v) e[i] = (r.v === "si" ? "s" : "n") + (r.c ? ":" + String(r.c).slice(0, 140) : ""); });
   return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: $("profesion").value.trim().slice(0, 60), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), obs: String(($("obs") || {}).value || "").slice(0, 2000), seq: ++SEQ, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
 }
 function guardaSolo(cierre){
@@ -176,7 +159,7 @@ fetch("datos.json").then(r => r.json()).then(d => {
   D = d; $("n1").textContent = D.muestra.length;
   D.muestra.forEach(p => $("p1").appendChild(tarjeta1(p)));
   D.v24.forEach(p => $("p2").appendChild(tarjeta2(p)));
-  pintar3(); resumen(); evento("inicio");
+  resumen(); evento("inicio");
 }).catch(() => { $("barra").textContent = "No se han podido cargar las palabras."; });
 </script>
 </body>
