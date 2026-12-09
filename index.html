@@ -49,7 +49,9 @@ span.letra,span.afi{display:inline;font-size:inherit}
 <h2>Parte 3. La pantalla de escalones</h2>
 <div id="p3"></div>
 <h2>Terminar</h2>
-<p class="nota">Pulsa <b>Enviar</b>. Puedes enviar aunque no hayas contestado todo. Si falla el envío, usa «Copiar» y mándaselo a José por mensaje.</p>
+<p class="nota"><b>Observaciones</b> (lo que quieras decirme: dudas, palabras que faltan, cosas raras):</p>
+<textarea id="obs" style="height:110px;font-size:17px;font-family:inherit" placeholder="Escribe aquí si quieres…"></textarea>
+<p class="nota">Tus respuestas se guardan solas según las contestas, aunque cierres la página. Aun así, pulsa <b>Enviar</b> al final. Si falla el envío, usa «Copiar» y mándaselo a José por mensaje.</p>
 <button class="b" id="enviar">Enviar mis respuestas</button> <button id="copiar">Copiar (por si falla)</button> <span id="aviso"></span>
 <textarea id="texto" readonly></textarea>
 <script>
@@ -65,7 +67,7 @@ function dibujo(p){ const d = el("div", "dib"); d.style.backgroundImage = "url("
 function botones(res, clave, tarjeta, pedir){
   const caja = el("div"); const b = el("button", "b", "✔ Bien"), m = el("button", "m", "✘ Mal"); const t = el("input"); t.type = "text"; t.placeholder = pedir; t.style.display = "none";
   const poner = v => { res[clave] = Object.assign(res[clave] || {}, {v}); tarjeta.className = "card " + (v === "bien" ? "ok" : "mal"); b.className = "b" + (v === "bien" ? " sel" : ""); m.className = "m" + (v === "mal" ? " sel" : ""); t.style.display = v === "mal" ? "block" : "none"; resumen(); };
-  b.onclick = () => poner("bien"); m.onclick = () => poner("mal"); t.oninput = () => { res[clave].c = t.value; };
+  b.onclick = () => poner("bien"); m.onclick = () => poner("mal"); t.oninput = () => { res[clave].c = t.value; resumen(); };
   caja.append(b, m, t); return caja;
 }
 function tarjeta1(p){
@@ -109,22 +111,23 @@ function texto(){
   L.push("", "PARTE 3 · pantalla");
   PREG.forEach((q, i) => { const r = R3[i]; L.push(q + " " + (r && r.v ? (r.v === "si" ? "SÍ" : "NO") : "sin contestar") + (r && r.c ? " — " + r.c : "")); });
   L.push("Falta o cambiaría: " + (R3.libre || "—"));
+  L.push("Observaciones: " + ((($("obs") || {}).value) || "—"));
   return L.join("\n");
 }
 function resumen(){
   const hechas = D.muestra.filter(p => R1[p.w] && R1[p.w].v).length + D.v24.filter(p => R2[p.w] && R2[p.w].v).length, total = D.muestra.length + D.v24.length;
   $("barra").textContent = "Contestadas: " + hechas + " de " + total;
   if(D.muestra.length && hechas >= LAST + 8){ LAST = hechas; evento("avance"); }
-  $("texto").value = texto();
+  $("texto").value = texto(); cambio();
 }
 const BUZON = "https://fonia-buzon.vercel.app/api/registro";
 const SID = Math.random().toString(36).slice(2, 12), T0 = Date.now();
 const disp = () => { const w = Math.min(screen.width, screen.height); return /Mobi|iPhone|Android.*Mobile/.test(navigator.userAgent) ? "móvil" : (w < 900 ? "tableta" : "ordenador"); };
 const CANAL = (new URLSearchParams(location.search).get("c") || "").slice(0, 30);
-let LAST = 0, ENVIADO = false;
-async function mandar(material, cont, id){
+let LAST = 0, ENVIADO = false, SEQ = 0, ULTIMO = "", TIMER = null, GUARDADOS = 0;
+async function mandar(material, cont, id, ka){
   const cuerpo = {caso: "0", id: id, material: material, contenido: JSON.stringify(cont), version: "1"};
-  const r = await fetch(BUZON, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo)});
+  const r = await fetch(BUZON, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(cuerpo), keepalive: !!ka});
   if(!r.ok) throw new Error("http " + r.status); return r.json();
 }
 function evento(ev){
@@ -138,14 +141,28 @@ function paquete(){
   D.muestra.forEach(p => { const r = R1[p.w]; if(r && r.v) a[p.w] = c(r); });
   D.v24.forEach(p => { const r = R2[p.w]; if(r && r.v) b[p.w] = c(r); });
   PREG.forEach((q, i) => { const r = R3[i]; if(r && r.v) e[i] = (r.v === "si" ? "s" : "n") + (r.c ? ":" + String(r.c).slice(0, 140) : ""); });
-  return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: $("profesion").value.trim().slice(0, 60), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
+  return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: $("profesion").value.trim().slice(0, 60), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), obs: String(($("obs") || {}).value || "").slice(0, 2000), seq: ++SEQ, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
 }
+function guardaSolo(cierre){
+  if(TIMER){ clearTimeout(TIMER); TIMER = null; }
+  if(!D.muestra.length || GUARDADOS >= 80) return;
+  const pk = paquete(); pk.parcial = true;
+  const firma = JSON.stringify([pk.p1, pk.p2, pk.p3, pk.libre, pk.obs, pk.nombre, pk.apellidos, pk.profesion]);
+  if(firma === ULTIMO || (!Object.keys(pk.p1).length && !Object.keys(pk.p2).length && !pk.nombre && !pk.obs)) return;
+  if(new Blob([JSON.stringify(pk)]).size > 14000){ for(const k of ["p1", "p2"]) for(const w in pk[k]) pk[k][w] = pk[k][w].slice(0, 40); }
+  ULTIMO = firma; GUARDADOS++;
+  mandar("revision-sonidos", pk, "rev-" + SID + "-" + pk.seq, cierre).catch(() => { ULTIMO = ""; });
+}
+function cambio(){ if(TIMER) clearTimeout(TIMER); TIMER = setTimeout(() => guardaSolo(false), 4000); }
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") guardaSolo(true); });
+window.addEventListener("pagehide", () => guardaSolo(true));
+["nombre", "apellidos", "profesion", "obs"].forEach(k => { const e = $(k); if(e && e.addEventListener) e.addEventListener("input", cambio); });
 $("enviar").onclick = async () => {
   if(!$("nombre").value.trim() || !$("apellidos").value.trim()){ $("aviso").textContent = "Escribe tu nombre y apellidos arriba."; window.scrollTo(0, 0); return; }
-  let pk = paquete();
+  let pk = paquete(); pk.final = true; if(TIMER){ clearTimeout(TIMER); TIMER = null; }
   if(new Blob([JSON.stringify(pk)]).size > 12000){ for(const k of ["p1", "p2"]) for(const w in pk[k]) pk[k][w] = pk[k][w].slice(0, 40); }
   $("enviar").disabled = true; $("aviso").textContent = "Enviando…";
-  try { await mandar("revision-sonidos", pk, "rev-" + SID + "-" + Date.now()); ENVIADO = true; evento("fin"); $("aviso").textContent = "¡Enviado! Gracias. Si quieres cambiar algo, corrígelo y vuelve a enviar."; }
+  try { await mandar("revision-sonidos", pk, "rev-" + SID + "-" + pk.seq + "f"); ENVIADO = true; evento("fin"); $("aviso").textContent = "¡Enviado! Gracias. Si quieres cambiar algo, corrígelo y vuelve a enviar."; }
   catch(e) { $("aviso").textContent = "No se pudo enviar. Pulsa «Copiar» y mándaselo a José por mensaje."; }
   $("enviar").disabled = false;
 };
