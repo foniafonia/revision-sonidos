@@ -37,9 +37,10 @@ span.letra,span.afi{display:inline;font-size:inherit}
 <p class="nota">Son 10 minutos. No hace falta saber de programas: solo mirar y decir <b>Bien</b> o <b>Mal</b>. Al final pulsas <b>Enviar</b> y tus respuestas le llegan a José.</p>
 <p><b>De qué va:</b> estudio cuántas palabras hacen falta, como mínimo, para reunir los sonidos del español. Soy José, logopeda; es exploratorio, sin revisar por expertos, y necesito saber si un niño las reconocería.</p>
 <div class="ejemplo"><b>¿Quién eres?</b> Para saber quién ha revisado qué. Tu nombre solo lo ve José; no se publica ni se enseña.<br><b>Usaremos las respuestas en un estudio que queremos publicar. Tu nombre no se publicará.</b>
+<div style="margin-top:8px"><b>Tu profesión</b> (un toque):<br><button type="button" id="prof0">Logopeda</button><button type="button" id="prof1">Maestra/o de AL</button><button type="button" id="prof2">Otra</button></div>
+<input type="text" id="profesion" placeholder="¿Cuál?" style="display:none">
 <input type="text" id="nombre" placeholder="Nombre" autocomplete="given-name">
-<input type="text" id="apellidos" placeholder="Apellidos" autocomplete="family-name">
-<input type="text" id="profesion" placeholder="Profesión (opcional: logopeda, maestra, familia…)"></div>
+<input type="text" id="apellidos" placeholder="Apellidos" autocomplete="family-name"></div>
 <div class="ejemplo"><b>Cómo se mira cada tarjeta:</b> la palabra se «escribe como suena» (la <b>h</b> no suena, la <b>v</b> suena <b>b</b>, <b>qu</b> suena <b>k</b>, <b>ll</b> suena como <b>y</b>). Mira que los <b>sonidos</b>, las <b>sílabas</b> y el <b>lugar</b> de cada consonante sean los que tú dirías. Cada sonido sale en una cajita: arriba, en <b style='color:#1f4fa8'>azul</b>, como lo escribiríamos con letras; abajo, en <b style='color:#c2570a'>naranja</b>, su símbolo del <b>Alfabeto Fonético Internacional</b> (AFI; los «raros»: ʝ, ɲ, θ, ɾ…). Si algo no cuadra, pulsa <b>Mal</b> y escribe cómo debería ser.<br><b>Lugar de la consonante:</b> «al empezar» = primera de la palabra · «en medio» = empieza una sílaba dentro de la palabra · «en grupo» = va pegada a otra consonante (pl, tr, br…) · «cierra sílaba» = termina una sílaba (como la s de <i>isla</i>) · «al final de palabra» = es la última letra que suena.</div>
 <p class="barra" id="barra">…</p>
 <h2>Parte 1. Sonidos y sílabas (<span id="n1">0</span> palabras)</h2>
@@ -121,12 +122,19 @@ function evento(ev){
   let ult = -1, n = 0; todas.forEach((r, i) => { if(r && r.v){ n++; ult = i; } });
   mandar("revision-sonidos-evento", {sid: SID, ev: ev, n: n, ult: ult, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL, tz: (Intl.DateTimeFormat().resolvedOptions().timeZone || "").slice(0, 40)}, "revev-" + SID + "-" + ev + "-" + n).catch(() => {});
 }
+const PROFS = ["Logopeda", "Maestra/o de AL", "Otra"];
+let PROF = "";
+const profesion = () => (PROF === "Otra" ? $("profesion").value.trim() || "Otra" : PROF).slice(0, 60);
+PROFS.forEach((t, i) => { $("prof" + i).onclick = () => {
+  PROF = t; PROFS.forEach((_, j) => { $("prof" + j).className = j === i ? "b sel" : ""; });
+  $("profesion").style.display = t === "Otra" ? "block" : "none"; cambio();
+}; });
 function paquete(){
   const c = (r) => r.v === "bien" ? "b" : "m" + (r.c ? ":" + String(r.c).slice(0, 140) : "");
   const a = {}, b = {}, e = {};
   D.muestra.forEach(p => { const r = R1[p.w]; if(r && r.v) a[p.w] = c(r); });
   D.v24.forEach(p => { const r = R2[p.w]; if(r && r.v) b[p.w] = c(r); });
-  return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: $("profesion").value.trim().slice(0, 60), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), obs: String(($("obs") || {}).value || "").slice(0, 2000), seq: ++SEQ, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
+  return {sid: SID, nombre: $("nombre").value.trim().slice(0, 60), apellidos: $("apellidos").value.trim().slice(0, 80), profesion: profesion(), p1: a, p2: b, p3: e, libre: String(R3.libre || "").slice(0, 600), obs: String(($("obs") || {}).value || "").slice(0, 2000), seq: ++SEQ, seg: Math.round((Date.now() - T0) / 1000), disp: disp(), canal: CANAL};
 }
 function guardaSolo(cierre){
   if(TIMER){ clearTimeout(TIMER); TIMER = null; }
